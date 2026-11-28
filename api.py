@@ -177,24 +177,26 @@ def _promos_para(codigo: str, descripcion: str, promos: list[dict]) -> list[dict
     """
     codigo_n = busqueda.normalizar(codigo)
     descripcion_n = busqueda.normalizar(descripcion)
-    descripcion_tokens = set(busqueda.tokenizar(descripcion))
 
     candidatas = []
     for promo in promos:
         sku_n = busqueda.normalizar(promo["sku"])
         nombre_n = busqueda.normalizar(promo["nombre"])
-        nombre_tokens = set(busqueda.tokenizar(promo["nombre"]))
+        nombre_terminos = busqueda.tokenizar(promo["nombre"])
 
         if sku_n and codigo_n and sku_n == codigo_n:
             prioridad = 0
         elif nombre_n and descripcion_n and nombre_n == descripcion_n:
             prioridad = 1
-        elif len(nombre_tokens) >= 3 and nombre_tokens.issubset(descripcion_tokens):
+        elif (
+            len(nombre_terminos) >= 3
+            and busqueda.coincide(descripcion, nombre_terminos)
+        ):
             prioridad = 2
         else:
             continue
 
-        candidatas.append((prioridad, -len(nombre_tokens), promo))
+        candidatas.append((prioridad, -len(nombre_terminos), promo))
 
     candidatas.sort(key=lambda item: (item[0], item[1]))
     return [promo for _, _, promo in candidatas]
