@@ -12,7 +12,9 @@ Consulta los equipos disponibles en bodega: modelos, colores, condición, unidad
 | `q` | string | Nombre o parte del nombre del equipo. Ej: `iphone 15`, `samsung s24`, `redmi note 13` |
 | `solo_con_precio` | bool | Si `true`, filtra solo equipos con precio configurado. Default: `false` |
 
-**Comportamiento de búsqueda:** usa `LIKE` parcial, así que `iphone 15` devuelve iPhone 15, 15 Plus, 15 Pro y 15 Pro Max — pero NO el 14 ni el 16.
+**Comportamiento de búsqueda:** es estricta por variante. `iphone 15` devuelve
+solo el 15 base; `iphone 15 pro` solo el 15 Pro; `iphone 15 pro max` solo el
+15 Pro Max. `iphone` devuelve toda la familia.
 
 **Respuesta:** lista de modelos agrupados, cada uno con `stock_total` y sus `variantes` (estado, color, unidades, bodegas, precio).
 
@@ -65,8 +67,11 @@ La búsqueda de `/stock` y `/retoma` ignora la unidad de capacidad y la condici�
 `q=iphone 17 seminuevo` como `iphone 17`. Si el modelo envía solo el nombre, devuelve
 todas las capacidades y la IA filtra la que pidió el cliente.
 
-La búsqueda respeta las variantes: `q=iphone 17 pro` no devuelve el 17 Pro Max;
-`q=iphone 17` sí devuelve toda la familia 17.
+La búsqueda respeta las variantes de forma estricta: `q=iphone 17` devuelve solo
+el 17 base; `q=iphone 17 pro` solo el 17 Pro; `q=iphone 17 pro max` solo el
+17 Pro Max; `q=iphone pro max` devuelve todos los Pro Max. Las promociones
+también se cruzan respetando la variante exacta (una promo del 13 base no se
+aplica al 13 Pro).
 
 ### Promociones
 

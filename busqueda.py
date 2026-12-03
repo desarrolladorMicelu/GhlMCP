@@ -2,18 +2,21 @@
 Búsqueda de productos por tokens para los endpoints /stock y /retoma.
 
 Diseñada para que una IA busque de forma precisa:
-  - "iphone 15"         -> iPhone 15, 15 Plus, 15 Pro y 15 Pro Max (NO el 14 ni el 16)
-  - "iphone 15 pro"     -> solo 15 Pro (NO el 15 Pro Max)
+  - "iphone 15"         -> solo el iPhone 15 base (NO Plus, Pro ni Pro Max)
+  - "iphone 15 pro"     -> solo 15 Pro (NO el base ni el Pro Max)
   - "iphone 15 pro max" -> solo 15 Pro Max
-  - "iphone 16"         -> solo la familia 16
-  - "iphone"            -> toda la familia iPhone
+  - "iphone 16"         -> solo el iPhone 16 base
+  - "iphone pro max"    -> todos los Pro Max (sin importar generación)
+  - "iphone"            -> toda la familia iPhone (consulta sin generación)
 
 Reglas:
   * Normaliza: mayúsculas, sin acentos, separa letras de números ("15PRO" -> "15 PRO").
   * Todos los términos de la consulta deben aparecer como palabras completas.
     Así "15" NO hace match con "150" ni con "1500".
-  * Si la consulta pide una variante (Pro, Max, Plus, Ultra, Mini), no se mezcla
-    con otra: "17 pro" no devuelve "17 pro max".
+  * Si la consulta trae una variante (Pro, Max, Plus, Ultra, Mini), el producto
+    debe tener exactamente esas variantes: "13 pro" no devuelve "13 pro max".
+  * Si la consulta trae una generación pero no variante ("13"), el producto debe
+    ser la base, sin Pro/Plus/Ultra/Mini/Max.
 """
 
 import re
@@ -30,8 +33,7 @@ _CONDITION_RE = re.compile(
     re.IGNORECASE,
 )
 
-_VARIANTES_SUFIJO = {"MAX", "PLUS", "ULTRA", "MINI"}
-_VARIANTES = {"PRO"} | _VARIANTES_SUFIJO
+_VARIANTES = {"PRO", "MAX", "PLUS", "ULTRA", "MINI"}
 
 
 def limpiar_consulta(texto: str) -> str:
@@ -71,14 +73,14 @@ def tokenizar(texto: str) -> list[str]:
 
 def coincide(texto: str, terminos: list[str]) -> bool:
     """
-    True si TODOS los términos aparecen como tokens completos del texto.
+    True si TODOS los términos aparecen como tokens completos del texto y las
+    variantes coinciden exactamente.
 
-    Además respeta las variantes del modelo para que "17 pro" no haga match con
-    "17 pro max", pero "17" sí devuelva toda la familia:
-
-    - "iphone 17 pro"     -> solo 17 Pro (no Pro Max)
-    - "iphone 17 pro max" -> solo 17 Pro Max
-    - "iphone 17"         -> 17, 17 Pro y 17 Pro Max
+    - "iphone 13"         -> solo 13 base (no Pro ni Pro Max)
+    - "iphone 13 pro"     -> solo 13 Pro (no Pro Max)
+    - "iphone 13 pro max" -> solo 13 Pro Max
+    - "iphone pro max"    -> todos los Pro Max (sin generación)
+    - "iphone"            -> toda la familia (consulta sin generación)
     """
     if not terminos:
         return True
@@ -88,12 +90,15 @@ def coincide(texto: str, terminos: list[str]) -> bool:
         return False
 
     variantes_query = set(terminos) & _VARIANTES
-    if not variantes_query:
-        return True
+    variantes_producto = tokens & _VARIANTES
 
-    sufijos_query = variantes_query & _VARIANTES_SUFIJO
-    sufijos_producto = tokens & _VARIANTES_SUFIJO
-    return not (sufijos_producto - sufijos_query)
+    if variantes_query:
+        return variantes_query == variantes_producto
+
+    if any(ch.isdigit() for token in terminos for ch in token):
+        return not variantes_producto
+
+    return True
 
 
 def filtrar(items, texto, get_nombre):
